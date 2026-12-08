@@ -45,10 +45,11 @@ void main() {
     vec2 e = vec2(0.001, 0.0);
     vec3 n = normalize(vec3(de(p + e.xyy, tr) - de(p - e.xyy, tr), de(p + e.yxy, tr) - de(p - e.yxy, tr),
                             de(p + e.yyx, tr) - de(p - e.yyx, tr)));
-    float ao = 1.0 - float(steps) / float(maxSteps);
+    float ao = 0.4 + 0.6 * (1.0 - float(steps) / float(maxSteps));
     float diff = max(dot(n, -rd), 0.0);
-    vec3 col = pal(trap * (0.8 + B.z) + p.z * 0.03 + uMotion * 0.02) * (0.2 + 0.9 * diff) * ao;
+    vec3 col = mix(pal(trap * (2.5 + 2.0 * B.z) + p.z * 0.12 + uMotion * 0.02), hueShift(pal(trap * 1.5 + B.w), TAU * (0.25 + 0.5 * B.x) + dot(n, vec3(0.6, 0.3, 0.5)) * 2.0 + p.z * 0.2), 0.5);
+    col *= (0.4 + 0.8 * diff) * ao;
     col += pal(p.z * 0.05 + 0.5) * exp(-trap * 6.0) * (0.3 + uBeat);             // arêtes lumineuses
-    col = mix(col, uPal[3] * 0.3, 1.0 - exp(-tt * (0.12 - 0.06 * uEnergy)));     // brouillard sombre
+    col = mix(col, mix(uPal[3], pal(p.z * 0.04 + 0.5), 0.4) * 0.8, 1.0 - exp(-tt * (0.1 - 0.05 * uEnergy)));  // brouillard coloré
     fragColor = vec4(col, 1.0);
 }

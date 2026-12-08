@@ -47,7 +47,7 @@ void main() {
     }
 
     float glow = float(steps) / float(maxSteps);
-    vec3 col = uPal[3] * 0.25 + pal(0.6 + uMotion * 0.03) * glow * glow * 0.8;
+    vec3 col = mix(uPal[3] * 0.7, pal(uv.y * 0.4 + 0.6 + uMotion * 0.03) * 0.6, 0.35 + 0.4 * glow * glow);
     if (hit) {
         vec3 p = ro + rd * tt;
         float tr;
@@ -56,7 +56,9 @@ void main() {
                                 de(p + e.yxy, tr) - de(p - e.yxy, tr),
                                 de(p + e.yyx, tr) - de(p - e.yyx, tr)));
         float diff = max(dot(n, normalize(vec3(0.6, 0.8, -0.4))), 0.0);
-        col = pal(trap * (1.0 + B.y) + uMotion * 0.04 + B.z) * (0.15 + 0.95 * diff) * (1.0 - glow);
+        // Couleur selon le piège d'orbite ET l'orientation de la surface : plusieurs teintes sur l'objet
+        col = mix(pal(trap * (2.5 + 2.0 * B.y) + uMotion * 0.04 + B.z), hueShift(pal(trap * 1.5 + B.w), TAU * (0.25 + 0.5 * B.x) + dot(n, vec3(0.5, 0.6, 0.3)) * 2.0), 0.5);
+        col *= (0.4 + 0.8 * diff) * (1.0 - 0.5 * glow);
         col += pal(trap + 0.5) * pow(1.0 - abs(dot(n, rd)), 3.0) * (0.3 + 0.8 * uBeat);
     }
     fragColor = vec4(col, 1.0);

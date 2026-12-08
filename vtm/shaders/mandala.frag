@@ -1,6 +1,6 @@
 // Géométrie sacrée : rosaces concentriques en traits lumineux (pétales = symétrie) qui tournent en sens
 // alternés, sur une fleur de vie (réseau hexagonal de cercles) en fond.
-float lineGlow(float d, float w) { return smoothstep(w, 0.0, abs(d)) + 0.35 * exp(-abs(d) * 60.0); }
+float lineGlow(float d, float w) { return 1.0 - smoothstep(w, w + fwidth(d), abs(d)); }  // trait net, anticrénelé
 
 void main() {
     vec4 A = shapeA(), B = shapeB();
@@ -8,7 +8,7 @@ void main() {
     float r = length(p), a = atan(p.y, p.x);
     float N = max(uSym, 5.0);
     float w = 0.003 + 0.002 * uBeat;
-    vec3 col = uPal[3] * 0.2;
+    vec3 col = uPal[3] * 0.6 + pal(r * 0.3 + B.y) * 0.12;
 
     // Fleur de vie : distance au cercle le plus proche du réseau hexagonal
     if (B.z > 0.35) {
@@ -37,6 +37,6 @@ void main() {
         float g = lineGlow(length(q) - pr, w) + 0.6 * lineGlow(r - R, w);
         col += pal(fl * 0.2 + B.y + uMotion * 0.02) * g;
     }
-    col *= (0.85 + 0.5 * uBeat) * smoothstep(1.4, 0.4, r);
+    col *= (0.85 + 0.5 * uBeat) * mix(0.5, 1.0, smoothstep(1.4, 0.4, r));
     fragColor = vec4(col, 1.0);
 }

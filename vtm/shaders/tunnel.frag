@@ -19,11 +19,10 @@ void main() {
         z = abs(z) / dot(z, z) - vec2(0.6 + 0.3 * B.y, 0.5);
         acc += exp(-length(z) * 2.0);
     }
-    vec3 col = pal(depth * 0.05 + acc * 0.3 + B.z) * (0.15 + 0.9 * clamp(acc * 0.35, 0.0, 1.3));
+    vec3 col = pal(depth * 0.05 + acc * 0.3 + B.z) * (0.35 + 0.8 * clamp(acc * 0.35, 0.0, 1.3));
 
     float ring = exp(-abs(fract(depth * 0.25 - uPhase) - 0.5) * 40.0);   // anneau lancé au beat
     col += pal(depth * 0.05 + 0.5) * ring * uBeat * 1.2;
-    col *= smoothstep(0.02, 0.3, r);
-    col += pal(t * 0.02) * exp(-r * 14.0) * 0.5;                          // lumière au bout du tunnel
+    col *= mix(0.4, 1.0, smoothstep(0.02, 0.3, r));
     fragColor = vec4(col, 1.0);
 }

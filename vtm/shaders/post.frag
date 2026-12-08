@@ -1,11 +1,10 @@
-// Passe finale : transition A→B (4 styles), kaléidoscope en surimpression, aberration, lueur, traînées,
-// courbe de contraste, grain, mode safe. Tous les dosages viennent de l'ADN.
+// Passe finale : transition A→B (4 styles), courbe de contraste, mode safe. Pas d'effet superposé : l'image de la
+// scène reste nette.
 uniform sampler2D texA, texB, texPrev;
 uniform float uMix;      // progression de la transition [0,1]
 uniform int uStyle;      // 0 dissolution, 1 plongeon, 2 tourbillon, 3 coupe
 uniform int uSafe;
-uniform float uTrails, uAberr, uGlow, uGrain, uKaleido, uContrast;
-
+uniform float uContrast;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
@@ -36,39 +35,17 @@ vec3 sceneAt(vec2 uv) {
 
 void main() {
     vec2 uv = gl_FragCoord.xy / uRes;
-    vec2 off = (uv - 0.5) * (0.001 + uAberr * (0.006 + 0.01 * uHigh + 0.008 * uBeat));
-    vec3 col = vec3(sceneAt(uv + off).r, sceneAt(uv).g, sceneAt(uv - off).b);
+    vec3 col = clamp(sceneAt(uv), 0.0, 1.0);
 
-    if (uKaleido > 0.0) {
-        vec2 asp = vec2(uRes.x / uRes.y, 1.0), c = (uv - 0.5) * asp;
-        float s = TAU / 6.0, an = abs(mod(atan(c.y, c.x) + uMotion * 0.02, s) - 0.5 * s);
-        col = mix(col, sceneAt(0.5 + length(c) * vec2(cos(an), sin(an)) / asp), 0.6 * uKaleido);
-    }
-
-    if (uGlow > 0.0) {
-        float d = 0.008;
-        vec3 g = sceneAt(uv + vec2(d, 0)) + sceneAt(uv - vec2(d, 0)) + sceneAt(uv + vec2(0, d)) + sceneAt(uv - vec2(0, d));
-        col += max(g * 0.25 - 0.45, 0.0) * uGlow * 1.5;
-    }
-
-    // Traînées dosées : seules les zones lumineuses de l'image précédente persistent
-    vec2 puv = 0.5 + rot(0.003 * sin(uMotion * 0.2)) * (uv - 0.5) * (0.988 - 0.008 * uBass);
-    col = max(col, texture(texPrev, puv).rgb * 0.93 * uTrails);
-
-    // Contraste : courbe en S, noirs profonds, saturation légèrement poussée
-    col = clamp(col, 0.0, 1.0);
-    col = mix(col, smoothstep(0.0, 1.0, col), uContrast);
-    float black = 0.07 * uContrast;
-    col = max(col - black, 0.0) / (1.0 - black);
-    col = pow(col, vec3(1.0 + 0.5 * uContrast));
+    // Contraste sans écraser les noirs : ombres relevées, courbe en S douce, saturation légèrement poussée
+    col = pow(col, vec3(0.85));
+    col = mix(col, smoothstep(0.0, 1.0, col), 0.7 * uContrast);
     float l = dot(col, vec3(0.299, 0.587, 0.114));
     col = clamp(mix(vec3(l), col, 1.15), 0.0, 1.0);
-
-    col += (hash(gl_FragCoord.xy + fract(uMotion * 7.3) * 100.0) - 0.5) * 0.12 * uGrain;
 
     if (uSafe == 1) {
         vec3 last = texture(texPrev, uv).rgb;
         col = last + clamp(col - last, -0.06, 0.06);
     }
-    fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    fragColor = vec4(col, 1.0);
 }

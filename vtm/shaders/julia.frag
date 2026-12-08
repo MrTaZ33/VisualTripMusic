@@ -1,5 +1,5 @@
 // Julia : c tiré n'importe où sur le bord de l'ensemble de Mandelbrot (cardioïde ou bulbe) → chaque tirage
-// donne une famille de formes différente (spirales, dendrites, poussières). Fond sombre, contours nets.
+// donne une famille de formes différente (spirales, dendrites, poussières). Contours nets.
 void main() {
     vec4 A = shapeA(), B = shapeB();
     vec2 p = cam2d(centered(), 1.6 - 0.3 * uBass);
@@ -28,11 +28,11 @@ void main() {
 
     vec3 col;
     if (n >= maxi) {
-        col = mix(uPal[3], pal(trap * 3.0 + B.z), 0.35) * 0.6;
+        col = mix(uPal[3], pal(trap * 3.0 + B.z), 0.5) * 0.9;
     } else {
         float sn = n - log2(log2(dot(z, z))) + 4.0;
         col = pal(log(sn) * (0.5 + B.w) + uMotion * 0.03 + B.z);
-        col *= smoothstep(1.5, 14.0, sn);                        // loin = noir, près du bord = lumineux
+        col *= mix(0.35, 1.0, smoothstep(1.5, 14.0, sn));       // loin = plus profond, près du bord = lumineux
         col *= 0.75 + 0.25 * cos(sn * (0.3 + A.w) - uMotion);   // bandes lisibles
     }
     col *= 0.85 + 0.6 * uBeat;

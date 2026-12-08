@@ -20,8 +20,8 @@ void main() {
         w += g;
     }
     vec3 col = pal(hue / max(w, 1e-3) * (2.0 + 3.0 * B.y) + uMotion * 0.04);
-    float lines = exp(-minD * (5.0 + 12.0 * B.z));
-    col *= 0.08 + clamp(w * 0.3, 0.0, 1.2) * (0.35 + 0.9 * lines);
-    col *= (0.85 + 0.6 * uBeat) * smoothstep(1.5, 0.3, r);
+    float lines = exp(-minD * (20.0 + 30.0 * B.z));  // contours fins
+    col *= 0.3 + clamp(w * 0.3, 0.0, 1.2) * (0.35 + 0.9 * lines);
+    col *= (0.85 + 0.6 * uBeat) * mix(0.5, 1.0, smoothstep(1.5, 0.3, r));
     fragColor = vec4(col, 1.0);
 }

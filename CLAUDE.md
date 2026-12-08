@@ -32,7 +32,7 @@ audio → analysis/ → analyse (cache .npz par hash)
 
 - Le director calcule un **ADN visuel** (variables globales du morceau + variables par section, chacune avec sa raison) à partir des descripteurs audio et de la graine ; `director.describe()` l'affiche, l'interface aussi.
 - Le renderer ne décide rien : il dessine `t` d'après le plan. Player et export partagent le même renderer.
-- Scènes = `vtm/shaders/<nom>.frag`, déclarées dans `director.SCENES`. Uniforms communs dans `common.glsl` (forme, symétrie, détail, caméra) ; dosages d'effets dans `post.frag`.
+- Scènes = `vtm/shaders/<nom>.frag`, déclarées dans `director.SCENES`. Uniforms communs dans `common.glsl` (forme, symétrie, détail, caméra) ; `post.frag` ne fait que transitions + contraste (aucun effet superposé, image nette).
 - Longs sets (1 h+) : analyse par blocs, export par segments reprenables puis concaténés.
 - Formats natifs 16:9 et 9:16 (les scènes connaissent leur ratio, pas de recadrage). Aperçu 720p, export jusqu'en 4K.
 - Sources audio : fichiers locaux, ou liens YouTube téléchargés une fois en FLAC dans `downloads/` (historique dans `downloads/history.json`). Spotify impossible (DRM).

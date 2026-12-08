@@ -9,7 +9,8 @@ def _fake_analysis(sha, duration=300.0, n=3000, bpm=128.0, **desc):
             "bass_weight": 0.4, "tempo_stability": 0.9, "harmonic_richness": 0.5}
     return {
         "sha": sha, "duration": np.float64(duration),
-        "energy_slow": 0.5 + 0.4 * np.sin(6 * t), "tempo": np.full(n, bpm),
+        "energy_slow": 0.5 + 0.4 * np.sin(6 * t), "energy": 0.5 + 0.4 * np.sin(6 * t), "bass": 0.5 + 0.4 * np.sin(6 * t),
+        "tempo": np.full(n, bpm),
         "beats": np.arange(0, duration, 60 / bpm), "sections": np.arange(0, duration, 30.0),
         "tonic": np.int64(9), "minor": np.bool_(True),
         **{k: np.float64(v) for k, v in {**base, **desc}.items()},
@@ -41,3 +42,14 @@ def test_ambient_vs_electro():
     assert ambient["dna"]["mood"]["value"] == "calme"
     assert ambient["dna"]["flash"]["value"] < 0.2 < electro["dna"]["flash"]["value"]
     assert len(ambient["segments"]) < len(electro["segments"])
+
+
+def test_scene_changes_on_drop():
+    a = _fake_analysis("ab" * 32)
+    t = np.linspace(0, 300, 3000)
+    step = np.where(t < 150, 0.2, 0.9)  # un seul gros drop à 150 s, détecté près d'une frontière à 140-150 s
+    a.update(energy_slow=step, energy=step, bass=step, sections=np.array([0.0, 60.0, 148.0, 240.0]))
+    p = director.plan(a)
+    drops = [s for s in p["segments"] if s["reason"] == "drop"]
+    assert len(drops) == 1 and abs(drops[0]["start"] - 150) < 0.5
+    assert [tr["style"] for tr in p["transitions"] if tr["t"] == drops[0]["start"]] == ["cut"]

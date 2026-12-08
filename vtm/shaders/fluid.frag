@@ -1,4 +1,5 @@
-// Motifs liquides : un bruit déformé par lui-même (domain warping) qui coule et respire avec les basses.
+// Motifs liquides : un bruit déformé par lui-même (domain warping) qui coule et respire avec les basses,
+// rendu en aplats nets (courbes de niveau).
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
@@ -23,10 +24,12 @@ void main() {
     vec2 r = vec2(fbm(p + 4.0 * q + vec2(1.7, 9.2) + 0.3 * t + 0.6 * uBass), fbm(p + 4.0 * q + vec2(8.3, 2.8) - 0.2 * t));
     float f = fbm(p + (2.0 + 3.0 * A.y) * r);
 
-    vec3 col = pal(f * (1.0 + 2.0 * B.x) + length(q) * 0.5 + B.y + uMotion * 0.02);
-    col = mix(uPal[3] * 0.5, col, smoothstep(0.25, 0.75, f + 0.35 * length(r)));
-    float band = abs(fract(f * (3.0 + 5.0 * A.z)) - 0.5) * 2.0;    // filets lumineux pour la lisibilité
-    col += pal(f + 0.5) * smoothstep(0.85, 1.0, band) * (0.3 + 0.4 * B.z);
+    // Aplats de couleur aux bords nets (courbes de niveau) + liseré fin : pas de flou
+    float bands = 3.0 + 5.0 * A.z, lv = f * bands + 0.5 * length(r);
+    vec3 col = pal(floor(lv) / bands * (1.0 + 2.0 * B.x) + B.y + uMotion * 0.02);
+    col *= 0.6 + 0.4 * fract(lv);
+    float edge = abs(fract(lv) - 0.5) * 2.0;
+    col = mix(col, pal(f + 0.5) * 1.2, (1.0 - smoothstep(0.9, 0.9 + 2.0 * fwidth(lv), edge)) * (0.5 + 0.4 * B.z));
     col *= 0.85 + 0.5 * uBeat;
     fragColor = vec4(col, 1.0);
 }

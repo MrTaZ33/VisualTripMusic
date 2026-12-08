@@ -22,10 +22,10 @@ vec3 mandel(vec2 p, int idx, float k) {
         if (dot(z, z) > 256.0) break;
         n++;
     }
-    if (n >= maxi) return uPal[3] * 0.4;
+    if (n >= maxi) return uPal[3] * 0.8;
     float sn = n - log2(log2(dot(z, z))) + 4.0;
     vec3 col = pal(sqrt(sn) * (0.15 + 0.2 * uShape2.x) + float(idx) * 0.17 + uMotion * 0.02);
-    return col * (0.35 + 0.65 * smoothstep(0.0, 25.0, sn)) * (0.8 + 0.2 * cos(sn * 0.5));
+    return col * (0.5 + 0.5 * smoothstep(0.0, 25.0, sn)) * (0.8 + 0.2 * cos(sn * 0.5));
 }
 
 void main() {

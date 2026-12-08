@@ -101,17 +101,11 @@ class Renderer:
         self.bufB[0].use(1)
         prev_tex.use(2)
         # Réglages de post-traitement : ceux de A, glissant vers ceux de B pendant la transition
-        def lerp(key, fx=None):
-            va = a_seg[key] if fx is None else a_seg["effects"][fx]
-            if b_seg is None:
-                return va
-            vb = b_seg[key] if fx is None else b_seg["effects"][fx]
-            return va + (vb - va) * mix
+        def lerp(key):
+            return a_seg[key] if b_seg is None else a_seg[key] + (b_seg[key] - a_seg[key]) * mix
         self._set(self.post, texA=0, texB=1, texPrev=2, uMix=mix, uStyle=style, uSafe=int(self.safe),
                   uRes=self.size, uMotion=f["motion"], uBeat=f["beat_pulse"] * lerp("flash"), uBass=f["bass"],
-                  uHigh=f["high"], uEnergy=f["energy"], uContrast=lerp("contrast"),
-                  uTrails=lerp(None, "traînées"), uAberr=lerp(None, "aberration"), uGlow=lerp(None, "lueur"),
-                  uGrain=lerp(None, "grain"), uKaleido=lerp(None, "kaléidoscope"))
+                  uHigh=f["high"], uEnergy=f["energy"], uContrast=lerp("contrast"))
         self.vaos[self.post].render(moderngl.TRIANGLES, vertices=3)
         self.cur = 1 - self.cur
 

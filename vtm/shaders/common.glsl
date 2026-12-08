@@ -21,6 +21,12 @@ vec3 pal(float t) {
     return mix(uPal[i], uPal[(i + 1) % 4], smoothstep(0.0, 1.0, fract(t)));
 }
 
+// Rotation de teinte (autour de l'axe gris) : élargit la gamme de couleurs au-delà des 4 de la palette
+vec3 hueShift(vec3 c, float a) {
+    const vec3 k = vec3(0.57735);
+    return c * cos(a) + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - cos(a));
+}
+
 vec2 centered() { return (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y); }
 
 // Formes qui dérivent lentement selon « evolution » : 0 = figées, 1 = se transforment en continu

@@ -118,7 +118,7 @@ class App(tk.Tk):
         for sg in p["segments"]:
             t.insert(node, "end", text=f"{sg['start']:.1f} s",
                      values=(f"{sg['scene']} ({sg['dim']})  ·  caméra {sg['camera']}  ·  sym {sg['symmetry']}",
-                             f"énergie {sg['energy']:.2f}"))
+                             f"{sg.get('reason', '')} · énergie {sg['energy']:.2f}"))
 
     # --- historique ---------------------------------------------------------------------------
     def load_history(self):

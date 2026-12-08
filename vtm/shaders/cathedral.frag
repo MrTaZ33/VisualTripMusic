@@ -42,7 +42,7 @@ void main() {
         if (tt > 12.0) break;
     }
 
-    vec3 col = uPal[3] * 0.2 + pal(0.3 + uMotion * 0.02) * pow(float(steps) / float(maxSteps), 2.0) * 0.6;  // halo
+    vec3 col = uPal[3] * 0.6 + pal(0.3 + uMotion * 0.02) * pow(float(steps) / float(maxSteps), 2.0) * 0.4;  // halo
     if (hit) {
         vec3 p = ro + rd * tt;
         vec4 o = orb;
@@ -50,9 +50,10 @@ void main() {
         vec3 n = normalize(vec3(de(p + e.xyy) - de(p - e.xyy), de(p + e.yxy) - de(p - e.yxy), de(p + e.yyx) - de(p - e.yyx)));
         float ao = 1.0 - float(steps) / float(maxSteps);                 // les recoins sont plus sombres
         float diff = 0.5 + 0.5 * dot(n, normalize(vec3(0.4, 0.7, -0.6)));  // éclairage doux enveloppant
-        col = pal(log(o.w + 1e-4) * (0.15 + 0.2 * B.y) + B.z + uMotion * 0.02) * (0.35 + 1.1 * diff) * (0.4 + 0.6 * ao);
+        col = mix(pal(log(o.w + 1e-4) * (0.4 + 0.5 * B.y) + o.x + B.z + uMotion * 0.02), hueShift(pal(o.z + B.w), TAU * (0.25 + 0.5 * B.x) + dot(n, vec3(0.4, 0.7, 0.3)) * 2.0 + p.z * 0.3), 0.5);
+        col *= (0.45 + 1.0 * diff) * (0.55 + 0.45 * ao);
         col += pal(o.y + 0.5) * pow(1.0 - abs(dot(n, rd)), 4.0) * (0.25 + 0.8 * uBeat);   // liserés
     }
-    col = mix(col, uPal[3] * 0.25, 1.0 - exp(-tt * 0.12));
+    col = mix(col, mix(uPal[3], pal(tt * 0.1 + 0.5), 0.4) * 0.8, 1.0 - exp(-tt * 0.1));
     fragColor = vec4(col, 1.0);
 }

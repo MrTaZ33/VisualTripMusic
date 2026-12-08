@@ -3,7 +3,7 @@ import colorsys
 
 import numpy as np
 
-ENGINE_VERSION = 2
+ENGINE_VERSION = 3
 
 # Scènes : dimension + affinité par ambiance (poids de tirage du pool)
 SCENES = {
@@ -66,17 +66,10 @@ def dna(a, rng) -> dict:
     flash = _clip(0.75 * perc + 0.4 * intensity - 0.25, 0.03, 1)
     camera = CAMERA_BY_MOOD[mood][int(rng.integers(2))]
     base_hue = (((int(a["tonic"]) * 7) % 12) / 12 + (0.5 if minor else 0) + rng.uniform(-0.08, 0.08)) % 1
-    effects = {
-        "traînées": round(_clip(0.15 + 0.6 * (1 - perc) - 0.2 * contrast, 0, 0.85), 2),
-        "aberration": round(_clip(0.6 * bright + 0.4 * perc), 2),
-        "kaléidoscope": round(_clip(0.6 * rng.random() * (rng.random() < 0.25 + 0.3 * rich)), 2),
-        "lueur": round(_clip(0.2 + 0.6 * bass), 2),
-        "grain": round(_clip((0.35 if mood == "sombre" else 0.05) + rng.uniform(0, 0.1)), 2),
-    }
     return {
         "mood": _v(mood, why),
         "scene_pool": _v(pool, f"ambiance {mood} + graine, {n_pool} scènes"),
-        "change_rate": _v(round(change, 2), "énergie, dynamique et tempo"),
+        "change_rate": _v(round(change, 2), "énergie, dynamique et tempo (écart mini/maxi entre changements)"),
         "transition_style": _v(style, "percussif" if style == "cut" else f"ambiance {mood}"),
         "transition_beats": _v(beats, f"ambiance {mood}"),
         "palette_harmony": _v(harmony, f"richesse harmonique {rich:.2f}, mode, graine"),
@@ -87,7 +80,6 @@ def dna(a, rng) -> dict:
         "detail": _v(round(0.4 + 0.6 * bright, 2), "brillance du son"),
         "camera": _v(camera, f"ambiance {mood}"),
         "camera_speed": _v(round(_clip(tempo / 120 * (0.6 + 0.6 * intensity), 0.3, 2), 2), f"{tempo:.0f} BPM"),
-        "effects": _v(effects, "ambiance, percussion, brillance, basses"),
         "evolution": _v(round(_clip(0.2 + 0.6 * dyn + rng.uniform(-0.15, 0.15)), 2), "dynamique du morceau"),
         "descripteurs": _v({k: round(float(a[k]), 2) for k in ("loudness", "brightness", "percussiveness", "dynamics",
                                                                 "bass_weight", "tempo_stability", "harmonic_richness")},
@@ -96,25 +88,65 @@ def dna(a, rng) -> dict:
 
 
 def _palette(base_hue, harmony, contrast, energy, rng):
-    """4 couleurs saturées selon l'harmonie ; la dernière est sombre (plus le contraste est fort, plus elle est noire)."""
+    """4 couleurs saturées selon l'harmonie ; la dernière est plus profonde (jamais noire)."""
     hue = base_hue + rng.uniform(-0.06, 0.06) + 0.08 * energy
     cols = []
     for i, off in enumerate(HARMONIES[harmony]):
-        val = 0.08 + 0.35 * (1 - contrast) if i == 3 else rng.uniform(0.85, 1.0)
+        val = 0.3 + 0.25 * (1 - contrast) if i == 3 else rng.uniform(0.85, 1.0)
         cols.append([round(c, 4) for c in colorsys.hsv_to_rgb((hue + off) % 1, rng.uniform(0.8, 1.0), val)])
     return cols
 
 
-def _merge_sections(starts, duration, min_len):
-    kept = [0.0]
-    for s in starts[1:]:
-        if s - kept[-1] >= min_len and duration - s >= min_len:
-            kept.append(float(s))
-    return kept
-
-
 def _snap_to_beat(t, beats):
     return t if len(beats) == 0 else float(beats[np.argmin(np.abs(beats - t))])
+
+
+def _change_points(a, duration, min_len, max_len):
+    """Changements de scène sur les drops et les gros changements : chaque frontière de section est recalée sur la
+    variation d'énergie la plus brusque à ±2 s (les pics de saut d'énergie sont aussi candidats), notée par le saut d'énergie et de basses ; on garde les plus fortes,
+    puis on recoupe les segments trop longs. Renvoie [(t, saut d'énergie, raison)]."""
+    es, bass = a["energy_slow"], a["bass"]
+    fps = len(es) / duration
+    w, k = int(4 * fps), max(int(fps / 4), 1)
+    smooth = np.convolve(a["energy"], np.ones(k) / k, "same")
+    d = np.abs(np.diff(smooth))
+
+    def mean(x, i0, i1):
+        return float(np.mean(x[max(i0, 0):max(i1, i0 + 1)]))
+
+    # Candidats : frontières de sections (changement de timbre) + pics de saut d'énergie (drops, breaks)
+    c = np.concatenate([[0.0], np.cumsum(a["energy"])])
+    idx = np.arange(w, len(es) - w)
+    jumps = np.abs((c[idx + w] - c[idx]) - (c[idx] - c[idx - w])) / w
+    peaks = [idx[i] / fps for i in range(len(idx)) if jumps[i] > 0.15 and jumps[i] == jumps[max(i - w, 0):i + w].max()]
+
+    cands = []
+    for s in list(a["sections"][1:]) + peaks:
+        i = int(s * fps)
+        lo, hi = max(i - w // 2, 0), min(i + w // 2, len(d))
+        if hi <= lo:
+            continue
+        j = lo + int(np.argmax(d[lo:hi]))
+        jump = mean(es, j, j + w) - mean(es, j - w, j)
+        score = abs(jump) + 0.5 * abs(mean(bass, j, j + w) - mean(bass, j - w, j))
+        cands.append((score, _snap_to_beat(j / fps, a["beats"]), jump))
+
+    def fits(t, kept):
+        return min_len <= t <= duration - min_len and all(abs(t - u) >= min_len for u, _, _ in kept)
+
+    thr = max(0.08, 0.6 * max((c[0] for c in cands), default=0))  # seuls les changements marquants du morceau
+    kept = []
+    for score, t, jump in sorted(cands, reverse=True):
+        if score >= thr and fits(t, kept):
+            kept.append((t, jump, "drop" if jump > 0.12 and a["percussiveness"] > 0.3 else "gros changement"))
+    # Pas de changement marquant pendant longtemps : on coupe sur la meilleure frontière disponible
+    for score, t, jump in sorted(cands, reverse=True):
+        if not fits(t, kept):
+            continue
+        bounds = sorted([0.0, duration] + [u for u, _, _ in kept])
+        if next(b - a_ for a_, b in zip(bounds, bounds[1:]) if a_ < t < b) > max_len:
+            kept.append((t, jump, "section (durée max)"))
+    return sorted(kept)
 
 
 def plan(a) -> dict:
@@ -124,13 +156,14 @@ def plan(a) -> dict:
     g = {k: v["value"] for k, v in d.items()}
     duration, beats, es = float(a["duration"]), a["beats"], a["energy_slow"]
 
-    min_len = 10 + 45 * (1 - g["change_rate"])
-    starts = _merge_sections(a["sections"], duration, min_len)
-    starts = [0.0] + [_snap_to_beat(s, beats) for s in starts[1:]]
+    change = g["change_rate"]
+    points = _change_points(a, duration, min_len=8 + 30 * (1 - change), max_len=60 + 120 * (1 - change))
+    starts = [0.0] + [t for t, _, _ in points]
     ends = starts[1:] + [duration]
+    reasons = ["début"] + [r for _, _, r in points]
 
     segments, prev, prev2 = [], None, None
-    for start, end in zip(starts, ends):
+    for start, end, reason in zip(starts, ends, reasons):
         i0, i1 = int(start * len(es) / duration), int(end * len(es) / duration)
         energy = float(np.mean(es[i0:max(i1, i0 + 1)]))
         # Même scène possible (variation de forme → morphing), mais rare, et jamais 3 fois de suite
@@ -138,7 +171,7 @@ def plan(a) -> dict:
         scene = g["scene_pool"][rng.choice(len(w), p=w / w.sum())]
         evo = g["evolution"]
         segments.append({
-            "start": start, "end": end, "scene": scene, "dim": SCENES[scene][0], "energy": round(energy, 3),
+            "start": start, "end": end, "reason": reason, "scene": scene, "dim": SCENES[scene][0], "energy": round(energy, 3),
             "shape": [round(float(x), 4) for x in rng.uniform(0, 1, 8)],
             "symmetry": int(np.clip(g["symmetry"] + rng.integers(-2, 3) * (rng.random() < evo), 1, 16)),
             "camera": g["camera"] if rng.random() < 0.7 else CAMERAS[int(rng.integers(len(CAMERAS)))],
@@ -148,7 +181,6 @@ def plan(a) -> dict:
             "flash": round(_clip(g["flash"] * (0.5 + energy)), 3),
             "detail": g["detail"],
             "evolution": evo,
-            "effects": g["effects"],
         })
         prev2, prev = prev, scene
 
@@ -156,14 +188,15 @@ def plan(a) -> dict:
     for before, seg in zip(segments, segments[1:]):
         t = seg["start"]
         bpm = float(np.interp(t * len(a["tempo"]) / duration, np.arange(len(a["tempo"])), a["tempo"]))
-        drop = seg["energy"] - before["energy"] > 0.2
         style = g["transition_style"]
-        if style == "cut" and not drop:
-            style = "zoom"  # la coupe sèche est réservée aux drops
-        if seg["scene"] == before["scene"]:
+        if seg["reason"] == "drop":
+            style = "cut"  # le nouveau visuel tombe pile avec le drop
+        elif style == "cut":
+            style = "zoom"
+        elif seg["scene"] == before["scene"]:
             style = "dissolve"  # même scène, autre forme : morphing
-        n = 1 if style == "cut" else g["transition_beats"]
-        transitions.append({"t": t, "dur": round(min(n * 60 / bpm, 12.0), 3), "style": style})
+        n = 1 if style == "cut" else min(g["transition_beats"], 8)
+        transitions.append({"t": t, "dur": round(min(n * 60 / bpm, 6.0), 3), "style": style})
 
     return {"engine_version": ENGINE_VERSION, "seed": sha[:16], "dna": d, "segments": segments, "transitions": transitions}
 
@@ -180,5 +213,5 @@ def describe(p) -> str:
         lines.append(f"  {k:<17} {val}   ({v['why']})")
     lines.append(f"Sections ({len(p['segments'])}) :")
     for s in p["segments"]:
-        lines.append(f"  {s['start']:7.1f}s  {s['scene']:<15} {s['dim']}  caméra={s['camera']:<9} sym={s['symmetry']}")
+        lines.append(f"  {s['start']:7.1f}s  {s['reason']:<19} {s['scene']:<15} {s['dim']}  caméra={s['camera']:<9} sym={s['symmetry']}")
     return "\n".join(lines)
