@@ -16,7 +16,7 @@ MVP fonctionnel : 4 scènes (Julia, kaléidoscope, tunnel, Mandelbulb), aperçu 
 
 - Windows 11, GPU compatible OpenGL 3.3+ (développé sur RTX 2080)
 - Python 3.12
-- [FFmpeg](https://ffmpeg.org/) dans le `PATH` (pour l'export vidéo)
+- Rien d'autre : FFmpeg et Deno (pour YouTube) sont installés dans le venv par `pip`
 
 ## Installation
 
