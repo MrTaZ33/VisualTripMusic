@@ -10,7 +10,7 @@ Visuels psychédéliques générés à partir d'un morceau de musique : fractale
 
 ## Statut
 
-MVP fonctionnel : 4 scènes (Julia, kaléidoscope, tunnel, Mandelbulb), aperçu temps réel. Export vidéo à venir.
+MVP fonctionnel : 4 scènes (Julia, kaléidoscope, tunnel, Mandelbulb), aperçu temps réel. Export MP4 jusqu'en 4K, interface graphique, historique YouTube.
 
 ## Prérequis
 
@@ -27,7 +27,13 @@ python -m venv .venv
 
 ## Utilisation
 
-**Interface** : double-clic sur `VisualTripMusic.bat`. Choisis un fichier ou colle un lien YouTube, puis ▶ Lire.
+**Interface** : double-clic sur `VisualTripMusic.bat`.
+
+1. Choisis un fichier, colle un lien YouTube, ou double-clique un morceau de l'historique YouTube.
+2. **Générer** : téléchargement (YouTube) + analyse + plan.
+3. **Lire en direct** (fenêtre temps réel) ou **Exporter MP4** (720p → 4K, dans `output/`), puis **Lire le MP4**.
+
+Même morceau + mêmes options = même rendu, image pour image.
 
 **Ligne de commande** :
 
@@ -35,6 +41,9 @@ python -m venv .venv
 # Aperçu temps réel (Espace : pause, ←/→ : ±10 s, Échap : quitter) — fichier ou lien YouTube
 .\.venv\Scripts\python -m vtm play morceau.mp3 [--vertical] [--safe]
 .\.venv\Scripts\python -m vtm play "https://www.youtube.com/watch?v=..."
+
+# Export MP4 (NVENC) dans output/
+.\.venv\Scripts\python -m vtm export morceau.mp3 --res 4K [--vertical] [--safe]
 
 # Une image à un instant donné (reproductible octet par octet)
 .\.venv\Scripts\python -m vtm snapshot morceau.mp3 --t 42 --out frame.png

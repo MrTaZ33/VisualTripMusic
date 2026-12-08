@@ -1,15 +1,30 @@
-"""Lien YouTube → fichier audio local (FLAC), gardé dans downloads/ pour rester reproductible."""
+"""Lien YouTube → fichier audio local (FLAC), gardé dans downloads/ pour rester reproductible, + historique."""
+import json
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import imageio_ffmpeg
 import yt_dlp
 
 DOWNLOADS = Path("downloads")
+HISTORY = DOWNLOADS / "history.json"
 
 
 def is_url(s: str) -> bool:
     return s.startswith(("http://", "https://"))
+
+
+def history() -> list:
+    """Vidéos déjà envoyées, la plus récente d'abord."""
+    return json.loads(HISTORY.read_text(encoding="utf-8")) if HISTORY.exists() else []
+
+
+def _remember(url, info, path):
+    entries = [e for e in history() if e["id"] != info["id"]]
+    entries.insert(0, {"id": info["id"], "title": info.get("title", info["id"]), "url": url,
+                       "file": str(path), "date": datetime.now().isoformat(timespec="seconds")})
+    HISTORY.write_text(json.dumps(entries, indent=1, ensure_ascii=False), encoding="utf-8")
 
 
 def download(url: str) -> Path:
@@ -32,4 +47,5 @@ def download(url: str) -> Path:
         if not path.exists():
             print("Téléchargement…", flush=True)
             ydl.process_ie_result(info, download=True)
+    _remember(url, info, path)
     return path

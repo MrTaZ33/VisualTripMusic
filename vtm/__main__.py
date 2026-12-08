@@ -1,4 +1,6 @@
 """python -m vtm play <audio|lien YouTube> [--vertical] [--safe]
+python -m vtm prepare <audio|lien YouTube>          # télécharge + analyse + plan, affiche AUDIO:<chemin>
+python -m vtm export <audio> [--res 1080p] [--vertical] [--safe]
 python -m vtm snapshot <audio> --t 42 --out frame.png [--vertical] [--safe]"""
 import argparse
 import json
@@ -30,6 +32,18 @@ def play(args, size):
     mglw.run_window_config(Player, args=["-wnd", "pyglet"])
 
 
+def prepare(args, size):
+    load(args.audio)
+    print(f"AUDIO:{args.audio}", flush=True)
+
+
+def export(args, size):
+    from vtm.export import export as run
+
+    a, p = load(args.audio)
+    print(f"MP4:{run(args.audio, a, p, args.res, args.vertical, args.safe)}", flush=True)
+
+
 def snapshot(args, size):
     import moderngl
     from PIL import Image
@@ -50,17 +64,18 @@ def snapshot(args, size):
 
 def main():
     ap = argparse.ArgumentParser(prog="vtm")
-    ap.add_argument("command", choices=["play", "snapshot"])
+    ap.add_argument("command", choices=["play", "prepare", "export", "snapshot"])
     ap.add_argument("audio", help="fichier audio ou lien YouTube")
     ap.add_argument("--vertical", action="store_true", help="9:16 au lieu de 16:9")
     ap.add_argument("--safe", action="store_true", help="limite les flashs (photosensibilité)")
     ap.add_argument("--t", type=float, default=30.0, help="snapshot : instant en secondes")
     ap.add_argument("--out", default="snapshot.png")
+    ap.add_argument("--res", default="1080p", choices=["720p", "1080p", "1440p", "4K"], help="export : résolution")
     args = ap.parse_args()
     if youtube.is_url(args.audio):
         args.audio = youtube.download(args.audio)
     size = (720, 1280) if args.vertical else (1280, 720)
-    (play if args.command == "play" else snapshot)(args, size)
+    {"play": play, "prepare": prepare, "export": export, "snapshot": snapshot}[args.command](args, size)
 
 
 if __name__ == "__main__":
