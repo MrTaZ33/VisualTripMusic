@@ -35,7 +35,7 @@ audio → analysis/ → analyse (cache .npz par hash)
 - Scènes = `vtm/shaders/<nom>.frag`, déclarées dans `director.SCENES`. Uniforms communs dans `common.glsl` (forme, symétrie, détail, caméra) ; dosages d'effets dans `post.frag`.
 - Longs sets (1 h+) : analyse par blocs, export par segments reprenables puis concaténés.
 - Formats natifs 16:9 et 9:16 (les scènes connaissent leur ratio, pas de recadrage). Aperçu 720p, export jusqu'en 4K.
-- Sources audio : fichiers locaux uniquement (YouTube = CGU, Spotify = DRM).
+- Sources audio : fichiers locaux, ou liens YouTube téléchargés une fois en FLAC dans `downloads/` (historique dans `downloads/history.json`). Spotify impossible (DRM).
 
 ## Cahier des charges (résumé)
 
