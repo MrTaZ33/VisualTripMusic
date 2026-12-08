@@ -5,7 +5,7 @@ from pathlib import Path
 import librosa
 import numpy as np
 
-ANALYSIS_VERSION = 1
+ANALYSIS_VERSION = 3
 SR = 22050
 HOP = 256
 FPS = SR / HOP  # ~86 frames de features par seconde
@@ -81,7 +81,8 @@ def analyze(path) -> dict:
     def band(lo, hi):
         return _norm(np.log1p(power[(freqs >= lo) & (freqs < hi)].mean(axis=0)))
 
-    energy = _norm(librosa.feature.rms(S=S, frame_length=2048)[0])
+    rms = librosa.feature.rms(S=S, frame_length=2048)[0]
+    energy = _norm(rms)
     bass, mid, high = band(20, 150), band(150, 2000), band(2000, SR / 2)
 
     onset = librosa.onset.onset_strength(y=y, sr=SR, hop_length=HOP)
@@ -98,6 +99,11 @@ def analyze(path) -> dict:
     else:
         tempo = np.full(n, float(np.atleast_1d(global_bpm)[0]) or 90.0)
 
+    # Sans percussions, le tempo détecté ne veut rien dire : on le ramène vers 90 BPM (lent)
+    onsets = librosa.onset.onset_detect(onset_envelope=onset, sr=SR, hop_length=HOP, units="time")
+    percussiveness = np.clip(len(onsets) / duration / 5, 0, 1)  # 5 attaques/s → 1
+    tempo = 90 + (tempo - 90) * min(1.0, 4 * percussiveness)
+
     # Horloge musicale : vitesse ∝ tempo, modulée par l'énergie lente → les scènes avancent au rythme du morceau
     energy_slow = _attack_release(energy, 2.0, 4.0)
     speed = (tempo / 120) * (0.4 + 0.6 * energy_slow)
@@ -106,6 +112,21 @@ def analyze(path) -> dict:
     chroma = librosa.feature.chroma_stft(S=power, sr=SR, hop_length=HOP)
     mfcc = librosa.feature.mfcc(y=y, sr=SR, hop_length=HOP, n_mfcc=13)[:, :n]
     tonic, minor = _key(chroma)
+
+    # Descripteurs globaux (0–1) : la base de l'« ADN visuel » calculé par le director
+    centroid = librosa.feature.spectral_centroid(S=S, sr=SR)[0]
+    cm = chroma.mean(axis=1) / (chroma.mean(axis=1).sum() or 1)
+    entropy = -np.sum(cm * np.log(cm + 1e-12)) / np.log(12)
+    total = power.sum() or 1
+    descriptors = {
+        "loudness": np.clip((20 * np.log10(np.mean(rms) + 1e-9) + 32) / 24, 0, 1),  # -32 dB → 0, -8 dB → 1
+        "brightness": np.clip((np.mean(centroid) - 800) / 3000, 0, 1),
+        "percussiveness": percussiveness,
+        "dynamics": np.clip(np.std(energy_slow) * 3, 0, 1),
+        "bass_weight": np.clip(power[freqs < 150].sum() / total / 0.6, 0, 1),
+        "tempo_stability": np.clip(1 - np.std(tempo) / np.median(tempo) * 8, 0, 1),
+        "harmonic_richness": np.clip((entropy - 0.85) / 0.15, 0, 1),
+    }
 
     a = {
         "duration": np.float64(duration),
@@ -120,6 +141,7 @@ def analyze(path) -> dict:
         "sections": _sections(chroma, mfcc, duration),
         "tonic": np.int64(tonic),
         "minor": np.bool_(minor),
+        **{k: np.float64(v) for k, v in descriptors.items()},
     }
     CACHE.mkdir(exist_ok=True)
     np.savez(cached, **a)

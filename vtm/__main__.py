@@ -14,8 +14,10 @@ def load(path):
     print("Analyse…", flush=True)
     a = analysis.analyze(path)
     p = director.plan(a)
-    (analysis.CACHE / f"{a['sha']}.plan.json").write_text(json.dumps(p, indent=1), encoding="utf-8")
-    print(f"{len(p['segments'])} scènes : " + ", ".join(s["scene"] for s in p["segments"]), flush=True)
+    plan_path = analysis.CACHE / f"{a['sha']}.plan.json"
+    plan_path.write_text(json.dumps(p, indent=1, ensure_ascii=False), encoding="utf-8")
+    print(director.describe(p), flush=True)
+    print(f"PLAN:{plan_path}", flush=True)
     return a, p
 
 

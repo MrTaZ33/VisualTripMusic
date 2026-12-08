@@ -10,7 +10,7 @@ Visuels psychédéliques générés à partir d'un morceau de musique : fractale
 
 ## Statut
 
-MVP fonctionnel : 4 scènes (Julia, kaléidoscope, tunnel, Mandelbulb), aperçu temps réel. Export MP4 jusqu'en 4K, interface graphique, historique YouTube.
+10 scènes 2D/3D (Julia, plongeon Mandelbrot, Droste, kaléidoscope, fluide, mandala, tunnel, Mandelbulb, vol dans l'éponge de Menger, cathédrale apollonienne), « ADN visuel » calculé depuis l'audio et affiché, aperçu temps réel. Export MP4 jusqu'en 4K, interface graphique, historique YouTube.
 
 ## Prérequis
 

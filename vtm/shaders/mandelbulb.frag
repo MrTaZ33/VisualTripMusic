@@ -1,11 +1,14 @@
-// Mandelbulb en raymarching : la puissance « respire » avec les basses, caméra en orbite lente.
+// Mandelbulb en raymarching : puissance tirée par la graine (2 → bulbe lisse, 10 → hérissé), qui respire
+// avec les basses. Caméra : plongeon vers la surface, survol rasant, orbite ou dérive.
 float power;
 
 float de(vec3 p, out float trap) {
     vec3 z = p;
     float dr = 1.0, r = 0.0;
     trap = 1e9;
-    for (int i = 0; i < 8; i++) {
+    int it = 4 + int(5.0 * uDetail);
+    for (int i = 0; i < 9; i++) {
+        if (i >= it) break;
         r = length(z);
         if (r > 2.0) break;
         float th = acos(clamp(z.z / r, -1.0, 1.0)) * power;
@@ -18,40 +21,43 @@ float de(vec3 p, out float trap) {
 }
 
 void main() {
-    power = 6.0 + 3.0 * uParams.x + 1.2 * sin(uMotion * 0.12) + 0.8 * uBass;
+    vec4 A = shapeA(), B = shapeB();
+    power = 2.0 + 8.0 * A.x + 0.8 * sin(uMotion * 0.1) + 0.6 * uBass;
     vec2 uv = centered();
+    float t = camT();
 
-    float ang = uMotion * 0.07 + uParams.y * TAU;
-    float dist = 2.6 - 0.25 * uBass;
-    vec3 ro = dist * vec3(cos(ang), 0.45 * sin(uMotion * 0.05), sin(ang));
-    vec3 fw = normalize(-ro), rt = normalize(cross(vec3(0, 1, 0), fw)), up = cross(fw, rt);
-    vec3 rd = normalize(fw * 1.6 + uv.x * rt + uv.y * up);
+    float ang = t * 0.06 + B.x * TAU, dist = 2.6, h = 0.45 * sin(t * 0.05);
+    if (uCam == 0) dist = 1.3 + 1.4 * (0.5 + 0.5 * cos(t * 0.05));   // plongeon vers la surface
+    else if (uCam == 1) { dist = 1.45; h = 0.6 * sin(t * 0.11); ang = t * 0.12; }  // survol rasant
+    else if (uCam == 3) { ang = 0.6 * sin(t * 0.03) + B.x * TAU; }
+    vec3 ro = dist * vec3(cos(ang), h, sin(ang));
+    if (uCam == 4) ro += 0.02 * vec3(sin(t * 3.1), cos(t * 2.3), sin(t * 2.7)) * (0.4 + uBeat);
+    vec3 rd = lookAt(ro, vec3(0.0), uv, 1.6);
 
-    float t = 0.0, trap = 0.0;
-    int steps = 0;
+    float tt = 0.0, trap = 0.0;
+    int steps = 0, maxSteps = 70 + int(50.0 * uDetail);
     bool hit = false;
-    for (int i = 0; i < 110; i++) {
-        float d = de(ro + rd * t, trap);
-        if (d < 0.0008 * t) { hit = true; break; }
-        t += d;
+    for (int i = 0; i < 120; i++) {
+        if (i >= maxSteps) break;
+        float d = de(ro + rd * tt, trap);
+        if (d < 0.0006 * tt) { hit = true; break; }
+        tt += d;
         steps = i;
-        if (t > 6.0) break;
+        if (tt > 6.0) break;
     }
 
-    float glow = float(steps) / 110.0;
-    vec3 col = pal(length(uv) * 0.3 + uMotion * 0.03) * 0.15 + pal(0.6 + uMotion * 0.04) * glow * glow * 1.2;
+    float glow = float(steps) / float(maxSteps);
+    vec3 col = uPal[3] * 0.25 + pal(0.6 + uMotion * 0.03) * glow * glow * 0.8;
     if (hit) {
-        vec3 p = ro + rd * t;
+        vec3 p = ro + rd * tt;
         float tr;
-        vec2 e = vec2(0.0008, 0.0);
+        vec2 e = vec2(0.0006, 0.0);
         vec3 n = normalize(vec3(de(p + e.xyy, tr) - de(p - e.xyy, tr),
                                 de(p + e.yxy, tr) - de(p - e.yxy, tr),
                                 de(p + e.yyx, tr) - de(p - e.yyx, tr)));
         float diff = max(dot(n, normalize(vec3(0.6, 0.8, -0.4))), 0.0);
-        float ao = 1.0 - glow;
-        col = pal(trap * 1.4 + uMotion * 0.05 + uParams.z) * (0.25 + 0.9 * diff) * ao;
-        col += pal(trap + 0.5) * pow(1.0 - abs(dot(n, rd)), 3.0) * (0.4 + uBeat); // liseré sur le beat
+        col = pal(trap * (1.0 + B.y) + uMotion * 0.04 + B.z) * (0.15 + 0.95 * diff) * (1.0 - glow);
+        col += pal(trap + 0.5) * pow(1.0 - abs(dot(n, rd)), 3.0) * (0.3 + 0.8 * uBeat);
     }
-    col *= 0.85 + 0.4 * uBeat;
     fragColor = vec4(col, 1.0);
 }

@@ -1,4 +1,5 @@
 """Interface : choisir un morceau (fichier, lien YouTube ou historique) → Générer → Lire en direct / Exporter MP4 / Lire le MP4."""
+import json
 import os
 import queue
 import subprocess
@@ -65,6 +66,14 @@ class App(tk.Tk):
         ttk.Label(f, text="Dans le visuel en direct : Espace pause · ←/→ ±10 s · Échap quitter",
                   foreground="gray").grid(row=8, column=0, columnspan=4, sticky="w", pady=(6, 0))
 
+        # Panneau « ADN visuel » : variables déduites de l'analyse, puis les sections
+        ttk.Label(f, text="ADN visuel (après Générer)").grid(row=9, column=0, columnspan=4, sticky="w", pady=(12, 0))
+        self.dna_tree = ttk.Treeview(f, columns=("valeur", "pourquoi"), height=16)
+        for col, title, width in (("#0", "Variable", 150), ("valeur", "Valeur", 300), ("pourquoi", "Pourquoi", 240)):
+            self.dna_tree.heading(col, text=title, anchor="w")
+            self.dna_tree.column(col, width=width, anchor="w")
+        self.dna_tree.grid(row=10, column=0, columnspan=4, sticky="ew")
+
         # Changer de morceau invalide la génération ; changer une option peut rendre un autre MP4 disponible
         self.source.trace_add("write", lambda *_: self._reset())
         for v in (self.vertical, self.safe, self.res):
@@ -90,7 +99,26 @@ class App(tk.Tk):
 
     def _reset(self):
         self.audio = None
+        self.dna_tree.delete(*self.dna_tree.get_children())
         self._refresh()
+
+    def show_plan(self, path):
+        p = json.loads(Path(path).read_text(encoding="utf-8"))
+        t = self.dna_tree
+        t.delete(*t.get_children())
+        for k, v in p["dna"].items():
+            val = v["value"]
+            if isinstance(val, dict):
+                node = t.insert("", "end", text=k, values=("", v["why"]))
+                for sub, x in val.items():
+                    t.insert(node, "end", text=sub, values=(x, ""))
+                continue
+            t.insert("", "end", text=k, values=(", ".join(val) if isinstance(val, list) else val, v["why"]))
+        node = t.insert("", "end", text=f"sections ({len(p['segments'])})", values=("", "début · scène · caméra · symétrie"), open=True)
+        for sg in p["segments"]:
+            t.insert(node, "end", text=f"{sg['start']:.1f} s",
+                     values=(f"{sg['scene']} ({sg['dim']})  ·  caméra {sg['camera']}  ·  sym {sg['symmetry']}",
+                             f"énergie {sg['energy']:.2f}"))
 
     # --- historique ---------------------------------------------------------------------------
     def load_history(self):
@@ -167,6 +195,8 @@ class App(tk.Tk):
     def _on_line(self, line):
         if line.startswith("AUDIO:"):
             self.audio = Path(line[6:])
+        elif line.startswith("PLAN:"):
+            self.show_plan(line[5:])
         elif line.startswith("MP4:"):
             pass  # le chemin est recalculé depuis les options (_mp4)
         elif line.startswith("Export : "):

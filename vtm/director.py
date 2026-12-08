@@ -1,25 +1,108 @@
-"""Director : analyse + graine → show plan. Fonction pure, aucune source d'aléa hors de la graine."""
+"""Director : analyse + graine → « ADN visuel » du morceau → show plan. Fonction pure : tout l'aléa vient de la graine."""
+import colorsys
+
 import numpy as np
 
-ENGINE_VERSION = 1
-SCENES = ("julia", "kaleido", "tunnel", "mandelbulb")
-# Énergie « naturelle » de chaque scène : calme → julia/kaleido, intense → tunnel/mandelbulb
-SCENE_ENERGY = {"julia": 0.25, "kaleido": 0.45, "tunnel": 0.75, "mandelbulb": 0.6}
+ENGINE_VERSION = 2
+
+# Scènes : dimension + affinité par ambiance (poids de tirage du pool)
+SCENES = {
+    "julia":           ("2D", {"calme": 3, "hypnotique": 1, "groovy": 2, "intense": 1, "sombre": 1, "euphorique": 2}),
+    "mandelbrot_dive": ("2D", {"calme": 1, "hypnotique": 3, "groovy": 1, "intense": 2, "sombre": 2, "euphorique": 2}),
+    "droste":          ("2D", {"calme": 2, "hypnotique": 3, "groovy": 1, "intense": 1, "sombre": 2, "euphorique": 2}),
+    "kaleido":         ("2D", {"calme": 1, "hypnotique": 3, "groovy": 2, "intense": 2, "sombre": 1, "euphorique": 3}),
+    "fluid":           ("2D", {"calme": 3, "hypnotique": 2, "groovy": 3, "intense": 1, "sombre": 1, "euphorique": 1}),
+    "mandala":         ("2D", {"calme": 2, "hypnotique": 3, "groovy": 1, "intense": 1, "sombre": 1, "euphorique": 3}),
+    "tunnel":          ("2D", {"calme": 1, "hypnotique": 2, "groovy": 1, "intense": 3, "sombre": 2, "euphorique": 3}),
+    "mandelbulb":      ("3D", {"calme": 2, "hypnotique": 1, "groovy": 3, "intense": 1, "sombre": 2, "euphorique": 1}),
+    "menger_flight":   ("3D", {"calme": 1, "hypnotique": 2, "groovy": 1, "intense": 3, "sombre": 3, "euphorique": 1}),
+    "cathedral":       ("3D", {"calme": 1, "hypnotique": 2, "groovy": 2, "intense": 3, "sombre": 3, "euphorique": 2}),
+}
+CAMERAS = ["dive", "travel", "orbit", "drift", "handheld"]
+CAMERA_BY_MOOD = {"calme": ["drift", "orbit"], "hypnotique": ["dive", "drift"], "groovy": ["handheld", "orbit"],
+                  "intense": ["travel", "dive"], "sombre": ["travel", "dive"], "euphorique": ["dive", "travel"]}
+TRANSITIONS = ["dissolve", "zoom", "swirl", "cut"]
+HARMONIES = {"analogue": [0, 0.06, 0.12, 0.03], "complementaire": [0, 0.5, 0.05, 0.55],
+             "triadique": [0, 1 / 3, 2 / 3, 0.1], "neon": [0, 0.02, 0.97, 0.5]}
 
 
-def _palette(hue, energy, minor, rng):
-    """Palette cosinus IQ (a + b·cos(2π(c·t + d))) : renvoie [a, b, c, d], toujours très saturée."""
-    spread = rng.uniform(0.25, 0.45) * (0.8 if minor else 1.0)
-    d = [(hue + spread * i) % 1.0 for i in range(3)]
-    a = 0.5 + 0.1 * energy
-    return [[a] * 3, [0.5] * 3, [1.0, 1.0, 1.0], d]
+def _v(value, why):
+    return {"value": value, "why": why}
 
 
-def _min_section_len(a):
-    """Morceau lent/calme → sections longues (changements rares), énergique → plus fréquents."""
-    calm = 1 - float(np.mean(a["energy_slow"]))
-    slow = float(np.clip((120 - np.median(a["tempo"])) / 60, 0, 1))
-    return 12 + 40 * max(calm, slow)
+def _clip(x, lo=0.0, hi=1.0):
+    return float(min(max(x, lo), hi))
+
+
+def dna(a, rng) -> dict:
+    """Variables globales du morceau, chacune avec sa raison."""
+    tempo = float(np.median(a["tempo"]))
+    loud, perc, dyn = float(a["loudness"]), float(a["percussiveness"]), float(a["dynamics"])
+    bright, bass, rich = float(a["brightness"]), float(a["bass_weight"]), float(a["harmonic_richness"])
+    minor = bool(a["minor"])
+    intensity = _clip(0.35 * loud + 0.65 * perc + 0.2 * perc * (tempo - 110) / 40)
+
+    if intensity < 0.3:
+        mood, why = "calme", "peu d'énergie et d'attaques"
+    elif bass > 0.6 and tempo < 115:
+        mood, why = "groovy", "basses lourdes, tempo posé"
+    elif intensity > 0.6:
+        mood, why = (("euphorique", "intense, majeur et brillant") if not minor and bright > 0.4 else
+                     ("sombre", "intense, mineur et sourd") if minor and bright < 0.4 else ("intense", "beaucoup d'énergie"))
+    else:
+        mood, why = ("sombre", "mineur et sourd") if minor and bright < 0.35 else ("hypnotique", "énergie moyenne et régulière")
+
+    n_pool = 3 + int(round(2 * _clip(dyn + 0.3 * rng.random())))
+    w = np.array([SCENES[s][1][mood] for s in SCENES], dtype=float)
+    pool = [list(SCENES)[i] for i in rng.choice(len(SCENES), size=n_pool, replace=False, p=w / w.sum())]
+
+    change = _clip(0.5 * intensity + 0.3 * dyn + 0.2 * (tempo > 110))
+    style = ("cut" if perc > 0.6 and intensity > 0.5 else "dissolve" if mood == "calme"
+             else "swirl" if mood == "hypnotique" else "zoom")
+    beats = {"calme": 32, "hypnotique": 16, "groovy": 8, "intense": 8, "sombre": 16, "euphorique": 8}[mood]
+    hw = np.array([1.3 - rich, 0.6, rich ** 2, 0.5 if minor else 0.15])  # analogue, compl., triadique, néon
+    harmony = list(HARMONIES)[rng.choice(4, p=hw / hw.sum())]
+    contrast = _clip(0.45 + 0.4 * dyn + 0.15 * minor - 0.25 * bright + rng.uniform(-0.1, 0.1), 0.2, 1)
+    flash = _clip(0.75 * perc + 0.4 * intensity - 0.25, 0.03, 1)
+    camera = CAMERA_BY_MOOD[mood][int(rng.integers(2))]
+    base_hue = (((int(a["tonic"]) * 7) % 12) / 12 + (0.5 if minor else 0) + rng.uniform(-0.08, 0.08)) % 1
+    effects = {
+        "traînées": round(_clip(0.15 + 0.6 * (1 - perc) - 0.2 * contrast, 0, 0.85), 2),
+        "aberration": round(_clip(0.6 * bright + 0.4 * perc), 2),
+        "kaléidoscope": round(_clip(0.6 * rng.random() * (rng.random() < 0.25 + 0.3 * rich)), 2),
+        "lueur": round(_clip(0.2 + 0.6 * bass), 2),
+        "grain": round(_clip((0.35 if mood == "sombre" else 0.05) + rng.uniform(0, 0.1)), 2),
+    }
+    return {
+        "mood": _v(mood, why),
+        "scene_pool": _v(pool, f"ambiance {mood} + graine, {n_pool} scènes"),
+        "change_rate": _v(round(change, 2), "énergie, dynamique et tempo"),
+        "transition_style": _v(style, "percussif" if style == "cut" else f"ambiance {mood}"),
+        "transition_beats": _v(beats, f"ambiance {mood}"),
+        "palette_harmony": _v(harmony, f"richesse harmonique {rich:.2f}, mode, graine"),
+        "base_hue": _v(round(base_hue * 360), f"tonalité {'mineure' if minor else 'majeure'} (cercle des quintes)"),
+        "contrast": _v(round(contrast, 2), "dynamique, mode, brillance"),
+        "flash": _v(round(flash, 2), "très percussif" if flash > 0.6 else "peu percussif" if flash < 0.25 else "percussion moyenne"),
+        "symmetry": _v(int(np.clip(2 + round(rich * 6) + rng.integers(0, 8), 2, 16)), "richesse harmonique + graine"),
+        "detail": _v(round(0.4 + 0.6 * bright, 2), "brillance du son"),
+        "camera": _v(camera, f"ambiance {mood}"),
+        "camera_speed": _v(round(_clip(tempo / 120 * (0.6 + 0.6 * intensity), 0.3, 2), 2), f"{tempo:.0f} BPM"),
+        "effects": _v(effects, "ambiance, percussion, brillance, basses"),
+        "evolution": _v(round(_clip(0.2 + 0.6 * dyn + rng.uniform(-0.15, 0.15)), 2), "dynamique du morceau"),
+        "descripteurs": _v({k: round(float(a[k]), 2) for k in ("loudness", "brightness", "percussiveness", "dynamics",
+                                                                "bass_weight", "tempo_stability", "harmonic_richness")},
+                           f"{tempo:.0f} BPM, {'mineur' if minor else 'majeur'}"),
+    }
+
+
+def _palette(base_hue, harmony, contrast, energy, rng):
+    """4 couleurs saturées selon l'harmonie ; la dernière est sombre (plus le contraste est fort, plus elle est noire)."""
+    hue = base_hue + rng.uniform(-0.06, 0.06) + 0.08 * energy
+    cols = []
+    for i, off in enumerate(HARMONIES[harmony]):
+        val = 0.08 + 0.35 * (1 - contrast) if i == 3 else rng.uniform(0.85, 1.0)
+        cols.append([round(c, 4) for c in colorsys.hsv_to_rgb((hue + off) % 1, rng.uniform(0.8, 1.0), val)])
+    return cols
 
 
 def _merge_sections(starts, duration, min_len):
@@ -31,47 +114,71 @@ def _merge_sections(starts, duration, min_len):
 
 
 def _snap_to_beat(t, beats):
-    if len(beats) == 0:
-        return t
-    return float(beats[np.argmin(np.abs(beats - t))])
+    return t if len(beats) == 0 else float(beats[np.argmin(np.abs(beats - t))])
 
 
 def plan(a) -> dict:
     sha = str(a["sha"])
     rng = np.random.Generator(np.random.PCG64(int(sha[:16], 16)))
-    duration, beats = float(a["duration"]), a["beats"]
-    minor = bool(a["minor"])
+    d = dna(a, rng)
+    g = {k: v["value"] for k, v in d.items()}
+    duration, beats, es = float(a["duration"]), a["beats"], a["energy_slow"]
 
-    # Cercle des quintes → roue des teintes : tonalités voisines = couleurs voisines
-    base_hue = ((int(a["tonic"]) * 7) % 12) / 12 + rng.uniform(-0.08, 0.08)
-    if minor:
-        base_hue += 0.5  # mineur : on part vers les bleus/violets
-
-    starts = _merge_sections(a["sections"], duration, _min_section_len(a))
+    min_len = 10 + 45 * (1 - g["change_rate"])
+    starts = _merge_sections(a["sections"], duration, min_len)
     starts = [0.0] + [_snap_to_beat(s, beats) for s in starts[1:]]
     ends = starts[1:] + [duration]
 
-    segments, prev = [], None
+    segments, prev, prev2 = [], None, None
     for start, end in zip(starts, ends):
-        i0, i1 = int(start * len(a["energy_slow"]) / duration), int(end * len(a["energy_slow"]) / duration)
-        energy = float(np.mean(a["energy_slow"][i0:max(i1, i0 + 1)]))
-        weights = np.array([0.0 if s == prev else 1 / (0.1 + abs(SCENE_ENERGY[s] - energy)) for s in SCENES])
-        scene = SCENES[rng.choice(len(SCENES), p=weights / weights.sum())]
-        hue = (base_hue + rng.uniform(-0.12, 0.12) + 0.15 * energy) % 1.0
+        i0, i1 = int(start * len(es) / duration), int(end * len(es) / duration)
+        energy = float(np.mean(es[i0:max(i1, i0 + 1)]))
+        # Même scène possible (variation de forme → morphing), mais rare, et jamais 3 fois de suite
+        w = np.array([0.0 if s == prev == prev2 else 0.2 if s == prev else 1.0 for s in g["scene_pool"]])
+        scene = g["scene_pool"][rng.choice(len(w), p=w / w.sum())]
+        evo = g["evolution"]
         segments.append({
-            "start": start, "end": end, "scene": scene, "energy": energy,
-            "params": [float(x) for x in rng.uniform(0, 1, 4)],
-            "palette": _palette(hue, energy, minor, rng),
+            "start": start, "end": end, "scene": scene, "dim": SCENES[scene][0], "energy": round(energy, 3),
+            "shape": [round(float(x), 4) for x in rng.uniform(0, 1, 8)],
+            "symmetry": int(np.clip(g["symmetry"] + rng.integers(-2, 3) * (rng.random() < evo), 1, 16)),
+            "camera": g["camera"] if rng.random() < 0.7 else CAMERAS[int(rng.integers(len(CAMERAS)))],
+            "camera_speed": round(g["camera_speed"] * (0.7 + 0.6 * energy), 3),
+            "palette": _palette(g["base_hue"] / 360, g["palette_harmony"], g["contrast"], energy, rng),
+            "contrast": round(_clip(g["contrast"] + 0.2 * (energy - 0.5)), 3),
+            "flash": round(_clip(g["flash"] * (0.5 + energy)), 3),
+            "detail": g["detail"],
+            "evolution": evo,
+            "effects": g["effects"],
         })
-        prev = scene
+        prev2, prev = prev, scene
 
-    # Transition centrée sur chaque frontière : 8 à 16 beats selon le tempo local, 8 s max
     transitions = []
-    for seg in segments[1:]:
+    for before, seg in zip(segments, segments[1:]):
         t = seg["start"]
         bpm = float(np.interp(t * len(a["tempo"]) / duration, np.arange(len(a["tempo"])), a["tempo"]))
-        beats_n = 16 if bpm >= 130 else 8
-        transitions.append({"t": t, "dur": float(min(beats_n * 60 / bpm, 8.0))})
+        drop = seg["energy"] - before["energy"] > 0.2
+        style = g["transition_style"]
+        if style == "cut" and not drop:
+            style = "zoom"  # la coupe sèche est réservée aux drops
+        if seg["scene"] == before["scene"]:
+            style = "dissolve"  # même scène, autre forme : morphing
+        n = 1 if style == "cut" else g["transition_beats"]
+        transitions.append({"t": t, "dur": round(min(n * 60 / bpm, 12.0), 3), "style": style})
 
-    return {"engine_version": ENGINE_VERSION, "seed": sha[:16], "segments": segments, "transitions": transitions}
+    return {"engine_version": ENGINE_VERSION, "seed": sha[:16], "dna": d, "segments": segments, "transitions": transitions}
 
+
+def describe(p) -> str:
+    """Résumé lisible de l'ADN et des sections."""
+    lines = ["ADN visuel :"]
+    for k, v in p["dna"].items():
+        val = v["value"]
+        if isinstance(val, dict):
+            val = ", ".join(f"{a}={b}" for a, b in val.items())
+        elif isinstance(val, list):
+            val = ", ".join(val)
+        lines.append(f"  {k:<17} {val}   ({v['why']})")
+    lines.append(f"Sections ({len(p['segments'])}) :")
+    for s in p["segments"]:
+        lines.append(f"  {s['start']:7.1f}s  {s['scene']:<15} {s['dim']}  caméra={s['camera']:<9} sym={s['symmetry']}")
+    return "\n".join(lines)

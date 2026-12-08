@@ -5,6 +5,7 @@ import moderngl
 import numpy as np
 
 from vtm.analysis import sample
+from vtm.director import CAMERAS, TRANSITIONS
 
 SHADERS = Path(__file__).parent / "shaders"
 VERT = """#version 330
@@ -63,9 +64,11 @@ class Renderer:
     def _draw_scene(self, seg, buf, f):
         prog = self.scenes[seg["scene"]]
         buf[1].use()
-        self._set(prog, uRes=self.size, uMotion=f["motion"], uBeat=f["beat_pulse"], uPhase=f["beat_phase"],
-                  uBass=f["bass"], uMid=f["mid"], uHigh=f["high"], uEnergy=f["energy"],
-                  uParams=tuple(seg["params"]))
+        sh = seg["shape"]
+        self._set(prog, uRes=self.size, uMotion=f["motion"], uBeat=f["beat_pulse"] * seg["flash"],
+                  uPhase=f["beat_phase"], uBass=f["bass"], uMid=f["mid"], uHigh=f["high"], uEnergy=f["energy"],
+                  uShape=tuple(sh[:4]), uShape2=tuple(sh[4:]), uSym=float(seg["symmetry"]), uDetail=seg["detail"],
+                  uCam=CAMERAS.index(seg["camera"]), uCamSpeed=seg["camera_speed"], uEvolve=seg["evolution"])
         if "uPal" in prog:
             prog["uPal"].write(np.array(seg["palette"], dtype="f4").tobytes())
         self.vaos[prog].render(moderngl.TRIANGLES, vertices=3)
@@ -78,13 +81,14 @@ class Renderer:
         k = max(int(np.searchsorted(self.starts, t, side="right")) - 1, 0)
 
         # Transition en cours ? (centrée sur la frontière entre deux segments)
-        mix, a_seg, b_seg = 0.0, segs[k], None
+        mix, a_seg, b_seg, style = 0.0, segs[k], None, 0
         if len(self.tr_times):
             j = int(np.argmin(np.abs(self.tr_times - t)))
             tr = self.plan["transitions"][j]
             if abs(t - tr["t"]) < tr["dur"] / 2:
                 a_seg, b_seg = segs[j], segs[j + 1]
                 mix = _smoothstep((t - tr["t"] + tr["dur"] / 2) / tr["dur"])
+                style = TRANSITIONS.index(tr["style"])
 
         self._draw_scene(a_seg, self.bufA, f)
         if b_seg is not None:
@@ -96,8 +100,18 @@ class Renderer:
         self.bufA[0].use(0)
         self.bufB[0].use(1)
         prev_tex.use(2)
-        self._set(self.post, texA=0, texB=1, texPrev=2, uMix=mix, uSafe=int(self.safe), uRes=self.size,
-                  uMotion=f["motion"], uBeat=f["beat_pulse"], uBass=f["bass"], uHigh=f["high"], uEnergy=f["energy"])
+        # Réglages de post-traitement : ceux de A, glissant vers ceux de B pendant la transition
+        def lerp(key, fx=None):
+            va = a_seg[key] if fx is None else a_seg["effects"][fx]
+            if b_seg is None:
+                return va
+            vb = b_seg[key] if fx is None else b_seg["effects"][fx]
+            return va + (vb - va) * mix
+        self._set(self.post, texA=0, texB=1, texPrev=2, uMix=mix, uStyle=style, uSafe=int(self.safe),
+                  uRes=self.size, uMotion=f["motion"], uBeat=f["beat_pulse"] * lerp("flash"), uBass=f["bass"],
+                  uHigh=f["high"], uEnergy=f["energy"], uContrast=lerp("contrast"),
+                  uTrails=lerp(None, "traînées"), uAberr=lerp(None, "aberration"), uGlow=lerp(None, "lueur"),
+                  uGrain=lerp(None, "grain"), uKaleido=lerp(None, "kaléidoscope"))
         self.vaos[self.post].render(moderngl.TRIANGLES, vertices=3)
         self.cur = 1 - self.cur
 
