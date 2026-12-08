@@ -10,13 +10,32 @@ Visuels psychédéliques générés à partir d'un morceau de musique : fractale
 
 ## Statut
 
-En cours de conception — MVP en développement.
+MVP fonctionnel : 4 scènes (Julia, kaléidoscope, tunnel, Mandelbulb), aperçu temps réel. Export vidéo à venir.
 
 ## Prérequis
 
 - Windows 11, GPU compatible OpenGL 3.3+ (développé sur RTX 2080)
 - Python 3.12
 - [FFmpeg](https://ffmpeg.org/) dans le `PATH` (pour l'export vidéo)
+
+## Installation
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -e .[dev]
+```
+
+## Utilisation
+
+```powershell
+# Aperçu temps réel (Espace : pause, ←/→ : ±10 s, Échap : quitter)
+.\.venv\Scripts\python -m vtm play morceau.mp3 [--vertical] [--safe]
+
+# Une image à un instant donné (reproductible octet par octet)
+.\.venv\Scripts\python -m vtm snapshot morceau.mp3 --t 42 --out frame.png
+```
+
+La première analyse d'un morceau prend quelques secondes ; elle est ensuite mise en cache dans `cache/`.
 
 ## Architecture
 
