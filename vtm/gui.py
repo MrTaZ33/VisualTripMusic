@@ -97,7 +97,8 @@ class App(tk.Tk):
         self.hist = history()
         self.hist_list.delete(0, "end")
         for e in self.hist:
-            self.hist_list.insert("end", f"{e['date'][:10]}   {e['title']}")
+            channel = f"   ·   {e['channel']}" if e.get("channel") else ""  # absent des anciennes entrées
+            self.hist_list.insert("end", f"{e['date'][:10]}   {e['title']}{channel}")
 
     def pick_history(self):
         sel = self.hist_list.curselection()

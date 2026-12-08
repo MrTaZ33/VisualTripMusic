@@ -22,7 +22,8 @@ def history() -> list:
 
 def _remember(url, info, path):
     entries = [e for e in history() if e["id"] != info["id"]]
-    entries.insert(0, {"id": info["id"], "title": info.get("title", info["id"]), "url": url,
+    entries.insert(0, {"id": info["id"], "title": info.get("title", info["id"]),
+                       "channel": info.get("channel") or info.get("uploader") or "", "url": url,
                        "file": str(path), "date": datetime.now().isoformat(timespec="seconds")})
     HISTORY.write_text(json.dumps(entries, indent=1, ensure_ascii=False), encoding="utf-8")
 
