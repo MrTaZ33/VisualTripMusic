@@ -9,6 +9,9 @@ dependencies = [
     "moderngl",
     "moderngl-window",
     "sounddevice",
+    "yt-dlp[default]",
+    "deno",
+    "imageio-ffmpeg",
 ]
 
 [project.optional-dependencies]

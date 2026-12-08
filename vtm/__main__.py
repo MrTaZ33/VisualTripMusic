@@ -1,9 +1,9 @@
-"""python -m vtm play <audio> [--vertical] [--safe]
+"""python -m vtm play <audio|lien YouTube> [--vertical] [--safe]
 python -m vtm snapshot <audio> --t 42 --out frame.png [--vertical] [--safe]"""
 import argparse
 import json
 
-from vtm import analysis, director
+from vtm import analysis, director, youtube
 
 FPS = 60
 
@@ -51,12 +51,14 @@ def snapshot(args, size):
 def main():
     ap = argparse.ArgumentParser(prog="vtm")
     ap.add_argument("command", choices=["play", "snapshot"])
-    ap.add_argument("audio")
+    ap.add_argument("audio", help="fichier audio ou lien YouTube")
     ap.add_argument("--vertical", action="store_true", help="9:16 au lieu de 16:9")
     ap.add_argument("--safe", action="store_true", help="limite les flashs (photosensibilité)")
     ap.add_argument("--t", type=float, default=30.0, help="snapshot : instant en secondes")
     ap.add_argument("--out", default="snapshot.png")
     args = ap.parse_args()
+    if youtube.is_url(args.audio):
+        args.audio = youtube.download(args.audio)
     size = (720, 1280) if args.vertical else (1280, 720)
     (play if args.command == "play" else snapshot)(args, size)
 

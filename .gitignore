@@ -9,6 +9,7 @@ venv/
 
 # Cache d'analyse et sorties
 cache/
+downloads/
 output/
 *.npz
 

@@ -27,15 +27,22 @@ python -m venv .venv
 
 ## Utilisation
 
+**Interface** : double-clic sur `VisualTripMusic.bat`. Choisis un fichier ou colle un lien YouTube, puis ▶ Lire.
+
+**Ligne de commande** :
+
 ```powershell
-# Aperçu temps réel (Espace : pause, ←/→ : ±10 s, Échap : quitter)
+# Aperçu temps réel (Espace : pause, ←/→ : ±10 s, Échap : quitter) — fichier ou lien YouTube
 .\.venv\Scripts\python -m vtm play morceau.mp3 [--vertical] [--safe]
+.\.venv\Scripts\python -m vtm play "https://www.youtube.com/watch?v=..."
 
 # Une image à un instant donné (reproductible octet par octet)
 .\.venv\Scripts\python -m vtm snapshot morceau.mp3 --t 42 --out frame.png
 ```
 
 La première analyse d'un morceau prend quelques secondes ; elle est ensuite mise en cache dans `cache/`.
+
+Les liens YouTube sont téléchargés une fois en FLAC dans `downloads/` (via yt-dlp) puis réutilisés : garde ce fichier pour retrouver exactement le même visuel. Respecte les conditions d'utilisation de YouTube et les droits des artistes.
 
 ## Architecture
 
