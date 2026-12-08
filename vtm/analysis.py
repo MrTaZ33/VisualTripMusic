@@ -161,6 +161,8 @@ def sample(a, t, beats=None) -> dict:
         nxt = beats[j + 1] if j + 1 < len(beats) else last + 60 / out["tempo"]
         out["beat_pulse"] = float(np.exp(-(t - last) * 8))
         out["beat_phase"] = float((t - last) / (nxt - last))
+        out["beats_count"] = float(j) + out["beat_phase"]  # compteur continu de beats : horloge de la synchro
     else:
-        out["beat_pulse"], out["beat_phase"] = 0.0, 0.0
+        first = beats[0] if len(beats) else 1.0
+        out["beat_pulse"], out["beat_phase"], out["beats_count"] = 0.0, 0.0, float(t / first - 1) if first > 0 else 0.0
     return out

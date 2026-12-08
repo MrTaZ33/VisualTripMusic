@@ -3,11 +3,12 @@
 float power;
 
 float de(vec3 p, out float trap) {
+    p = symFold(p, uSym3);   // N lobes autour de l'axe
     vec3 z = p;
     float dr = 1.0, r = 0.0;
     trap = 1e9;
-    int it = 4 + int(5.0 * uDetail);
-    for (int i = 0; i < 9; i++) {
+    int it = 6 + int(5.0 * uDetail);
+    for (int i = 0; i < 11; i++) {
         if (i >= it) break;
         r = length(z);
         if (r > 2.0) break;
@@ -35,12 +36,12 @@ void main() {
     vec3 rd = lookAt(ro, vec3(0.0), uv, 1.6);
 
     float tt = 0.0, trap = 0.0;
-    int steps = 0, maxSteps = 70 + int(50.0 * uDetail);
+    int steps = 0, maxSteps = 110 + int(60.0 * uDetail);
     bool hit = false;
-    for (int i = 0; i < 120; i++) {
+    for (int i = 0; i < 170; i++) {
         if (i >= maxSteps) break;
         float d = de(ro + rd * tt, trap);
-        if (d < 0.0006 * tt) { hit = true; break; }
+        if (d < 0.0004 * tt) { hit = true; break; }
         tt += d;
         steps = i;
         if (tt > 6.0) break;

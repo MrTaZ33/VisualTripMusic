@@ -3,7 +3,10 @@
 vec4 A, B;
 vec4 orb;
 
+vec2 axis;   // centre du couloir de vol : le repli symétrique se fait autour de lui (le couloir reste libre)
+
 float de(vec3 p) {
+    p = symFold(p - vec3(axis, 0.0), uSym3) + vec3(axis, 0.0);
     float s = 1.0 + 0.2 * A.x + 0.04 * sin(uMotion * 0.07);   // forme : bulles rondes ↔ dentelle
     float scale = 1.0;
     orb = vec4(1000.0);
@@ -25,15 +28,16 @@ void main() {
     vec2 uv = centered();
     float t = camT() * (uCam == 0 ? 0.3 : 0.2);
     // Couloir libre de la fractale (y ≈ 1, x ≈ ±0,5) : la caméra y serpente sans traverser les parois
-    vec3 ro = vec3((B.w > 0.5 ? 0.5 : -0.5) + 0.07 * sin(t * 1.3 + B.x * 6.0), 1.0 + 0.07 * cos(t * 1.1), t);
+    axis = vec2(B.w > 0.5 ? 0.5 : -0.5, 1.0);
+    vec3 ro = vec3(axis.x + 0.07 * sin(t * 1.3 + B.x * 6.0), 1.0 + 0.07 * cos(t * 1.1), t);
     if (uCam == 4) ro += 0.003 * vec3(sin(t * 90.0), cos(t * 70.0), 0.0) * (0.4 + uBeat);
     vec3 rd = lookAt(ro, ro + vec3(0.3 * sin(t * 0.7), 0.2 * cos(t * 0.5), 1.0), uv, 1.3);
     rd.xy = rot(uCam == 2 ? t * 1.2 : 0.15 * sin(t * 0.9)) * rd.xy;
 
     float tt = 0.0;
-    int steps = 0, maxSteps = 110 + int(50.0 * uDetail);
+    int steps = 0, maxSteps = 140 + int(60.0 * uDetail);
     bool hit = false;
-    for (int i = 0; i < 160; i++) {
+    for (int i = 0; i < 200; i++) {
         if (i >= maxSteps) break;
         float d = de(ro + rd * tt);
         if (d < 0.0002 * (1.0 + 4.0 * tt)) { hit = true; break; }

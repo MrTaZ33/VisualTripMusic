@@ -30,3 +30,4 @@ def test_click_track(tmp_path, monkeypatch):
 
     s = analysis.sample(a, a["beats"][10] + 0.01)
     assert 0 <= s["beat_phase"] <= 1 and s["beat_pulse"] > 0.5
+    assert abs(analysis.sample(a, a["beats"][10])["beats_count"] - 10) < 1e-6  # pile sur le 11e beat

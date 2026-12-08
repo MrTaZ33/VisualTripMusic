@@ -3,7 +3,7 @@ import colorsys
 
 import numpy as np
 
-ENGINE_VERSION = 3
+ENGINE_VERSION = 4
 
 # Scènes : dimension + affinité par ambiance (poids de tirage du pool)
 SCENES = {
@@ -17,8 +17,10 @@ SCENES = {
     "mandelbulb":      ("3D", {"calme": 2, "hypnotique": 1, "groovy": 3, "intense": 1, "sombre": 2, "euphorique": 1}),
     "menger_flight":   ("3D", {"calme": 1, "hypnotique": 2, "groovy": 1, "intense": 3, "sombre": 3, "euphorique": 1}),
     "cathedral":       ("3D", {"calme": 1, "hypnotique": 2, "groovy": 2, "intense": 3, "sombre": 3, "euphorique": 2}),
+    "kifs":            ("3D", {"calme": 1, "hypnotique": 3, "groovy": 2, "intense": 3, "sombre": 2, "euphorique": 3}),
 }
-CAMERAS = ["dive", "travel", "orbit", "drift", "handheld"]
+CAMERAS = ["dive", "travel", "orbit", "drift", "handheld", "scale"]
+SELF_SIMILAR = {"kifs"}  # seules scènes où « scale » (zoom infini sans couture) est possible
 CAMERA_BY_MOOD = {"calme": ["drift", "orbit"], "hypnotique": ["dive", "drift"], "groovy": ["handheld", "orbit"],
                   "intense": ["travel", "dive"], "sombre": ["travel", "dive"], "euphorique": ["dive", "travel"]}
 TRANSITIONS = ["dissolve", "zoom", "swirl", "cut"]
@@ -65,6 +67,9 @@ def dna(a, rng) -> dict:
     contrast = _clip(0.45 + 0.4 * dyn + 0.15 * minor - 0.25 * bright + rng.uniform(-0.1, 0.1), 0.2, 1)
     flash = _clip(0.75 * perc + 0.4 * intensity - 0.25, 0.03, 1)
     camera = CAMERA_BY_MOOD[mood][int(rng.integers(2))]
+    sync = "beat" if perc >= 0.3 else "fluide"
+    sym3d = int(np.clip(3 + round(rich * 5) + rng.integers(0, 6), 3, 12)) if rng.random() < 0.35 + 0.4 * rich else 1
+    infinite = 0.55 if mood in ("hypnotique", "intense", "euphorique") else 0.3
     base_hue = (((int(a["tonic"]) * 7) % 12) / 12 + (0.5 if minor else 0) + rng.uniform(-0.08, 0.08)) % 1
     return {
         "mood": _v(mood, why),
@@ -79,7 +84,12 @@ def dna(a, rng) -> dict:
         "symmetry": _v(int(np.clip(2 + round(rich * 6) + rng.integers(0, 8), 2, 16)), "richesse harmonique + graine"),
         "detail": _v(round(0.4 + 0.6 * bright, 2), "brillance du son"),
         "camera": _v(camera, f"ambiance {mood}"),
-        "camera_speed": _v(round(_clip(tempo / 120 * (0.6 + 0.6 * intensity), 0.3, 2), 2), f"{tempo:.0f} BPM"),
+        "sync": _v(sync, "beats nets : mouvements et couleurs calés sur le beat" if sync == "beat"
+                   else "peu percussif : mouvements fluides, couleurs qui respirent avec l'énergie"),
+        "camera_speed": _v(round(0.8 + 0.6 * intensity, 2) if sync == "beat" else round(_clip(tempo / 120 * (0.6 + 0.6 * intensity), 0.3, 2), 2),
+                           f"distance par beat, la vitesse suit les {tempo:.0f} BPM" if sync == "beat" else f"{tempo:.0f} BPM"),
+        "symmetry_3d": _v(sym3d, "repli kaléidoscopique 3D (richesse harmonique + graine)" if sym3d > 1 else "pas de repli 3D (graine)"),
+        "infinite_zoom": _v(infinite, f"probabilité d'infiniment grand/petit sur les fractales auto-similaires (ambiance {mood})"),
         "evolution": _v(round(_clip(0.2 + 0.6 * dyn + rng.uniform(-0.15, 0.15)), 2), "dynamique du morceau"),
         "descripteurs": _v({k: round(float(a[k]), 2) for k in ("loudness", "brightness", "percussiveness", "dynamics",
                                                                 "bass_weight", "tempo_stability", "harmonic_richness")},
@@ -149,6 +159,14 @@ def _change_points(a, duration, min_len, max_len):
     return sorted(kept)
 
 
+def _camera(scene, g, rng):
+    """Caméra de la section : « scale » (zoom infini vers l'intérieur ou l'extérieur) seulement sur les fractales
+    auto-similaires, sinon celle de l'ADN (70 %) ou une autre."""
+    if scene in SELF_SIMILAR and rng.random() < g["infinite_zoom"]:
+        return "scale"
+    return g["camera"] if rng.random() < 0.7 else CAMERAS[int(rng.integers(len(CAMERAS) - 1))]
+
+
 def plan(a) -> dict:
     sha = str(a["sha"])
     rng = np.random.Generator(np.random.PCG64(int(sha[:16], 16)))
@@ -174,7 +192,8 @@ def plan(a) -> dict:
             "start": start, "end": end, "reason": reason, "scene": scene, "dim": SCENES[scene][0], "energy": round(energy, 3),
             "shape": [round(float(x), 4) for x in rng.uniform(0, 1, 8)],
             "symmetry": int(np.clip(g["symmetry"] + rng.integers(-2, 3) * (rng.random() < evo), 1, 16)),
-            "camera": g["camera"] if rng.random() < 0.7 else CAMERAS[int(rng.integers(len(CAMERAS)))],
+            "camera": _camera(scene, g, rng),
+            "sym3d": g["symmetry_3d"] if g["symmetry_3d"] == 1 else int(np.clip(g["symmetry_3d"] + rng.integers(-2, 3), 3, 12)),
             "camera_speed": round(g["camera_speed"] * (0.7 + 0.6 * energy), 3),
             "palette": _palette(g["base_hue"] / 360, g["palette_harmony"], g["contrast"], energy, rng),
             "contrast": round(_clip(g["contrast"] + 0.2 * (energy - 0.5)), 3),

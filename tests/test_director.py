@@ -53,3 +53,13 @@ def test_scene_changes_on_drop():
     drops = [s for s in p["segments"] if s["reason"] == "drop"]
     assert len(drops) == 1 and abs(drops[0]["start"] - 150) < 0.5
     assert [tr["style"] for tr in p["transitions"] if tr["t"] == drops[0]["start"]] == ["cut"]
+
+
+def test_sync_and_infinite_zoom():
+    ambient = director.plan(_fake_analysis("ab" * 32, bpm=70.0, loudness=0.2, percussiveness=0.05, dynamics=0.1))
+    electro = director.plan(_fake_analysis("ab" * 32, bpm=140.0, loudness=0.9, percussiveness=0.9, dynamics=0.6))
+    assert ambient["dna"]["sync"]["value"] == "fluide" and electro["dna"]["sync"]["value"] == "beat"
+    for i in range(20):  # « scale » (zoom infini) n'est jamais donné à une scène non auto-similaire
+        p = director.plan(_fake_analysis(f"{i:02x}" * 32, duration=1200.0, n=12000))
+        assert all(s["scene"] in director.SELF_SIMILAR for s in p["segments"] if s["camera"] == "scale")
+        assert all(1 <= s["sym3d"] <= 12 for s in p["segments"])

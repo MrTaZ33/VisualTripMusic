@@ -31,6 +31,7 @@ audio → analysis/ → analyse (cache .npz par hash)
 ```
 
 - Le director calcule un **ADN visuel** (variables globales du morceau + variables par section, chacune avec sa raison) à partir des descripteurs audio et de la graine ; `director.describe()` l'affiche, l'interface aussi.
+- Synchro : si l'ADN dit `sync = beat`, la caméra (`camT()`) avance par poussées d'un beat et les couleurs (`uColor` dans `pal()`) changent au beat et à la mesure ; sinon horloge fluide `motion`. Zoom infini 3D (caméra `scale`) réservé aux scènes de `director.SELF_SIMILAR`.
 - Le renderer ne décide rien : il dessine `t` d'après le plan. Player et export partagent le même renderer.
 - Scènes = `vtm/shaders/<nom>.frag`, déclarées dans `director.SCENES`. Uniforms communs dans `common.glsl` (forme, symétrie, détail, caméra) ; `post.frag` ne fait que transitions + contraste (aucun effet superposé, image nette).
 - Longs sets (1 h+) : analyse par blocs, export par segments reprenables puis concaténés.

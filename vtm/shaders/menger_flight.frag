@@ -6,10 +6,12 @@ float sdBox(vec3 p, vec3 b) { vec3 q = abs(p) - b; return length(max(q, 0.0)) + 
 
 float de(vec3 p, out float trap) {
     p.xy = rot(p.z * 0.06 * (A.x - 0.5)) * p.xy;   // couloir qui se tord
+    p = symFold(p, uSym3);                          // couloir kaléidoscopique à N faces
     p = mod(p + 1.0, 2.0) - 1.0;                   // répétition infinie
     float d = sdBox(p, vec3(1.0)), s = 1.0;
     trap = 1e9;
-    int it = 3 + int(2.0 * uDetail);
+    int it = 4 + int(2.0 * uDetail);
+    it = min(it, 5);
     for (int m = 0; m < 5; m++) {
         if (m >= it) break;
         vec3 a = mod(p * s, 2.0) - 1.0;
@@ -32,8 +34,8 @@ void main() {
     rd.xy = rot(t * 0.05 * (B.y - 0.5) + (uCam == 2 ? t * 0.1 : 0.0)) * rd.xy;   // roulis
 
     float tt = 0.0, trap = 0.0;
-    int steps = 0, maxSteps = 80 + int(40.0 * uDetail);
-    for (int i = 0; i < 120; i++) {
+    int steps = 0, maxSteps = 110 + int(50.0 * uDetail);
+    for (int i = 0; i < 160; i++) {
         if (i >= maxSteps) break;
         float d = de(ro + rd * tt, trap);
         if (d < 0.0005 * tt || tt > 20.0) break;

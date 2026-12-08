@@ -6,7 +6,11 @@ uniform float uBass, uMid, uHigh, uEnergy;
 uniform vec3 uPal[4];    // 4 couleurs ; la 4e est la couleur sombre (contraste)
 uniform vec4 uShape, uShape2;          // 8 paramètres de forme ∈ [0,1] tirés par la graine
 uniform float uSym, uDetail, uCamSpeed, uEvolve;
-uniform int uCam;        // 0 plongeon, 1 travelling, 2 orbite, 3 dérive, 4 caméra portée
+uniform int uCam;        // 0 plongeon, 1 travelling, 2 orbite, 3 dérive, 4 caméra portée, 5 échelle infinie (3D)
+uniform float uBeats;    // compteur continu de beats (beat n → n.0)
+uniform float uColor;    // horloge des couleurs (pas au beat et à la mesure), ajoutée à pal()
+uniform int uSync;       // 1 = mouvements calés sur les beats, 0 = horloge fluide
+uniform float uSym3;     // secteurs du repli symétrique 3D (1 = pas de repli)
 
 out vec4 fragColor;
 
@@ -16,7 +20,7 @@ mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 
 // Palette cyclique entre les 4 couleurs (transitions douces)
 vec3 pal(float t) {
-    t = fract(t) * 4.0;
+    t = fract(t + uColor) * 4.0;
     int i = int(t);
     return mix(uPal[i], uPal[(i + 1) % 4], smoothstep(0.0, 1.0, fract(t)));
 }
@@ -30,10 +34,20 @@ vec3 hueShift(vec3 c, float a) {
 vec2 centered() { return (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y); }
 
 // Formes qui dérivent lentement selon « evolution » : 0 = figées, 1 = se transforment en continu
-vec4 shapeA() { return uShape + uEvolve * 0.15 * sin(uMotion * vec4(0.05, 0.07, 0.04, 0.06) + vec4(0, 1, 2, 3)); }
+vec4 shapeA() { return uShape + 0.03 * uBeat + uEvolve * 0.15 * sin(uMotion * vec4(0.05, 0.07, 0.04, 0.06) + vec4(0, 1, 2, 3)); }
 vec4 shapeB() { return uShape2 + uEvolve * 0.15 * sin(uMotion * vec4(0.03, 0.05, 0.06, 0.04) + vec4(4, 5, 6, 7)); }
 
-float camT() { return uMotion * uCamSpeed; }
+// Horloge de la caméra : en mode beat, elle avance par poussées (rapide juste après le kick, lente avant le
+// suivant), une distance fixe par beat → la vitesse suit exactement le BPM.
+float beatTime() { float f = fract(uBeats); return floor(uBeats) + 0.5 * f + 0.5 * (1.0 - pow(1.0 - f, 3.0)); }
+float camT() { return (uSync == 1 ? 0.6 * beatTime() : uMotion) * uCamSpeed; }
+
+// Repli polaire autour de l'axe z en n secteurs (symétrie kaléidoscopique en 3D)
+vec3 symFold(vec3 p, float n) {
+    if (n < 2.0) return p;
+    float s = TAU / n, a = mod(atan(p.y, p.x) + 0.5 * s, s) - 0.5 * s;
+    return vec3(length(p.xy) * vec2(cos(a), sin(a)), p.z);
+}
 
 // Caméra 2D : transforme les coordonnées écran en coordonnées du motif
 vec2 cam2d(vec2 p, float zoom) {

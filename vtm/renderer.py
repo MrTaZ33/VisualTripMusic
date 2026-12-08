@@ -55,6 +55,7 @@ class Renderer:
                     kept.append(b)
             beats = np.array(kept)
         self.beats = beats
+        self.sync = int(plan["dna"]["sync"]["value"] == "beat")
 
     def _set(self, prog, **uniforms):
         for k, v in uniforms.items():
@@ -68,13 +69,19 @@ class Renderer:
         self._set(prog, uRes=self.size, uMotion=f["motion"], uBeat=f["beat_pulse"] * seg["flash"],
                   uPhase=f["beat_phase"], uBass=f["bass"], uMid=f["mid"], uHigh=f["high"], uEnergy=f["energy"],
                   uShape=tuple(sh[:4]), uShape2=tuple(sh[4:]), uSym=float(seg["symmetry"]), uDetail=seg["detail"],
-                  uCam=CAMERAS.index(seg["camera"]), uCamSpeed=seg["camera_speed"], uEvolve=seg["evolution"])
+                  uCam=CAMERAS.index(seg["camera"]), uCamSpeed=seg["camera_speed"], uEvolve=seg["evolution"],
+                  uBeats=f["beats_count"], uColor=f["color"], uSync=self.sync, uSym3=float(seg["sym3d"]))
         if "uPal" in prog:
             prog["uPal"].write(np.array(seg["palette"], dtype="f4").tobytes())
         self.vaos[prog].render(moderngl.TRIANGLES, vertices=3)
 
     def render(self, t, target: moderngl.Framebuffer, viewport):
         f = sample(self.a, t, self.beats)
+        if self.sync:  # couleurs : petit pas à chaque beat, grand pas en début de mesure (4 beats)
+            b = f["beats_count"]
+            f["color"] = float(0.015 * (np.floor(b) + _smoothstep(np.mod(b, 1) * 4)) + 0.06 * (np.floor(b / 4) + _smoothstep(np.mod(b / 4, 1) * 4)))
+        else:  # morceau peu rythmé : les couleurs respirent avec l'énergie
+            f["color"] = 0.04 * f["motion"] + 0.15 * f["energy_slow"]
         if self.safe:
             f["beat_pulse"] *= 0.5
         segs = self.plan["segments"]
