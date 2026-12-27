@@ -60,3 +60,7 @@ audio → analyse → director (plan de scènes) → renderer GLSL → aperçu t
 ```
 
 Détails dans [CLAUDE.md](CLAUDE.md).
+
+## Licence
+
+[MIT](LICENSE)
